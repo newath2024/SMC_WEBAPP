@@ -26,3 +26,8 @@ openai:
   trade-chart-timeout-seconds: ${OPENAI_TRADE_CHART_TIMEOUT_SECONDS:60}
   trade-review-model: ${OPENAI_TRADE_REVIEW_MODEL:gpt-4.1-mini}
   trade-review-timeout-seconds: ${OPENAI_TRADE_REVIEW_TIMEOUT_SECONDS:90}
+
+jwt:
+  secret: ${JWT_SECRET:tradejournal-dev-secret-key-must-be-at-least-256-bits-long-change-in-prod}
+  expiration-ms: ${JWT_EXPIRATION_MS:86400000}  # 24 hours
+  allowed-origins: ${JWT_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}

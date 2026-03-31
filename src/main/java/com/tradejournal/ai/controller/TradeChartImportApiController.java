@@ -8,7 +8,8 @@ import com.tradejournal.setup.service.SetupMatcher;
 import com.tradejournal.setup.service.SetupService;
 import com.tradejournal.ai.integration.TradingViewChartImportService;
 import com.tradejournal.auth.service.UserService;
-import jakarta.servlet.http.HttpSession;
+import com.tradejournal.shared.security.JwtAuthFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -59,9 +60,9 @@ public class TradeChartImportApiController {
     public ResponseEntity<?> analyzeTradingViewImage(
             @RequestParam(value = "files", required = false) List<MultipartFile> files,
             @RequestParam(value = "file", required = false) MultipartFile singleFile,
-            HttpSession session
+            HttpServletRequest request
     ) {
-        User currentUser = userService.getCurrentUser(session);
+        User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Unauthorized"));
@@ -100,9 +101,9 @@ public class TradeChartImportApiController {
     public ResponseEntity<?> createSetupFromSuggestion(
             @RequestParam("name") String name,
             @RequestParam(value = "description", required = false) String description,
-            HttpSession session
+            HttpServletRequest request
     ) {
-        User currentUser = userService.getCurrentUser(session);
+        User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Unauthorized"));
