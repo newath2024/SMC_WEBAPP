@@ -3,9 +3,10 @@ package com.tradejournal.trade.controller;
 import com.tradejournal.auth.domain.User;
 import com.tradejournal.auth.service.UserService;
 import com.tradejournal.shared.security.JwtAuthFilter;
+import com.tradejournal.trade.domain.Mt5ImportPreview;
+import com.tradejournal.trade.repository.Mt5ImportPreviewRepository;
 import com.tradejournal.trade.service.TradeImportService;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -13,24 +14,27 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/trades/import")
 public class TradeImportApiController {
 
-    private static final String MT5_IMPORT_PREVIEW_SESSION_KEY = "mt5ImportPreview";
-
     private final TradeImportService tradeImportService;
     private final UserService userService;
+    private final Mt5ImportPreviewRepository previewRepository;
 
     public TradeImportApiController(
             TradeImportService tradeImportService,
-            UserService userService
+            UserService userService,
+            Mt5ImportPreviewRepository previewRepository
     ) {
         this.tradeImportService = tradeImportService;
         this.userService = userService;
+        this.previewRepository = previewRepository;
     }
 
     @PostMapping(value = "/mt5/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -59,8 +63,27 @@ public class TradeImportApiController {
                     new TradeImportService.ImportOptions(setupName, defaultHtf, defaultLtf, sessionMode)
             );
 
-            HttpSession session = request.getSession(true);
-            session.setAttribute(MT5_IMPORT_PREVIEW_SESSION_KEY, preview);
+            Mt5ImportPreview entity = new Mt5ImportPreview();
+            entity.setId(preview.previewId());
+            entity.setUser(currentUser);
+            entity.setSourceFileName(preview.sourceFileName());
+            entity.setAccountLabel(preview.accountLabel());
+            entity.setSetupName(preview.setupName());
+            entity.setDefaultHtf(preview.defaultHtf());
+            entity.setDefaultLtf(preview.defaultLtf());
+            entity.setSessionMode(preview.sessionMode());
+            entity.setClosedPositionCount(preview.closedPositionCount());
+            entity.setImportableCount(preview.importableCount());
+            entity.setDuplicateCount(preview.duplicateCount());
+            entity.setSkippedCount(preview.skippedCount());
+            entity.setProAccess(preview.proAccess());
+            entity.setRemainingTradeSlots(preview.remainingTradeSlots());
+            entity.setCanImport(preview.canImport());
+            entity.setBlockingMessage(preview.blockingMessage());
+            entity.setPreviewTrades(preview.previewTrades().stream()
+                    .map(this::toJsonTrade)
+                    .collect(Collectors.toList()));
+            previewRepository.save(entity);
 
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("previewId", preview.previewId());
@@ -77,10 +100,6 @@ public class TradeImportApiController {
 
             return ResponseEntity.ok(response);
         } catch (IllegalArgumentException | IllegalStateException ex) {
-            HttpSession session = request.getSession(false);
-            if (session != null) {
-                session.removeAttribute(MT5_IMPORT_PREVIEW_SESSION_KEY);
-            }
             return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
         }
     }
@@ -101,13 +120,15 @@ public class TradeImportApiController {
         }
 
         String previewId = body != null ? body.get("previewId") : null;
-        HttpSession session = request.getSession(false);
-        TradeImportService.ImportPreview preview = getStoredImportPreview(session, currentUser);
+        Mt5ImportPreview entity = previewRepository.findByIdAndUserId(previewId, currentUser.getId())
+                .orElse(null);
 
-        if (preview == null) {
+        if (entity == null) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "No MT5 import preview is available. Please upload the file again."));
         }
+
+        TradeImportService.ImportPreview preview = toServicePreview(entity);
         if (!Objects.equals(preview.previewId(), previewId)) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "This preview is outdated. Please review the latest MT5 preview before confirming."));
@@ -115,7 +136,7 @@ public class TradeImportApiController {
 
         try {
             TradeImportService.ImportResult result = tradeImportService.confirmImport(currentUser, preview);
-            clearImportPreview(session);
+            previewRepository.deleteByIdAndUserId(previewId, currentUser.getId());
 
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("message", "Import completed successfully.");
@@ -143,34 +164,77 @@ public class TradeImportApiController {
         }
 
         String previewId = body != null ? body.get("previewId") : null;
-        HttpSession session = request.getSession(false);
-        TradeImportService.ImportPreview preview = getStoredImportPreview(session, currentUser);
-
-        if (preview != null && Objects.equals(preview.previewId(), previewId)) {
-            clearImportPreview(session);
-        }
-
+        previewRepository.deleteByIdAndUserId(previewId, currentUser.getId());
         return ResponseEntity.ok(Map.of("message", "MT5 import preview cleared."));
     }
 
-    private TradeImportService.ImportPreview getStoredImportPreview(HttpSession session, User currentUser) {
-        if (session == null) {
-            return null;
-        }
-        Object attribute = session.getAttribute(MT5_IMPORT_PREVIEW_SESSION_KEY);
-        if (!(attribute instanceof TradeImportService.ImportPreview preview)) {
-            return null;
-        }
-        if (currentUser == null || !Objects.equals(preview.userId(), currentUser.getId())) {
-            session.removeAttribute(MT5_IMPORT_PREVIEW_SESSION_KEY);
-            return null;
-        }
-        return preview;
+    private Mt5ImportPreview.PreviewTradeJson toJsonTrade(TradeImportService.ImportPreviewTrade t) {
+        Mt5ImportPreview.PreviewTradeJson j = new Mt5ImportPreview.PreviewTradeJson();
+        j.setPositionId(t.positionId());
+        j.setSymbol(t.symbol());
+        j.setDirection(t.direction());
+        j.setVolume(t.volume());
+        j.setEntryTime(t.entryTime());
+        j.setExitTime(t.exitTime());
+        j.setEntryPrice(t.entryPrice());
+        j.setExitPrice(t.exitPrice());
+        j.setStopLoss(t.stopLoss());
+        j.setTakeProfit(t.takeProfit());
+        j.setPnl(t.pnl());
+        j.setResult(t.result());
+        j.setSession(t.session());
+        j.setNote(t.note());
+        j.setPlaceholderStopLoss(t.placeholderStopLoss());
+        j.setPlaceholderTakeProfit(t.placeholderTakeProfit());
+        j.setDuplicate(t.duplicate());
+        return j;
     }
 
-    private void clearImportPreview(HttpSession session) {
-        if (session != null) {
-            session.removeAttribute(MT5_IMPORT_PREVIEW_SESSION_KEY);
-        }
+    private TradeImportService.ImportPreview toServicePreview(Mt5ImportPreview entity) {
+        List<TradeImportService.ImportPreviewTrade> trades = entity.getPreviewTrades().stream()
+                .map(this::toServiceTrade)
+                .collect(Collectors.toList());
+
+        return new TradeImportService.ImportPreview(
+                entity.getId(),
+                entity.getUser().getId(),
+                entity.getSourceFileName(),
+                entity.getAccountLabel(),
+                entity.getSetupName(),
+                entity.getDefaultHtf(),
+                entity.getDefaultLtf(),
+                entity.getSessionMode(),
+                entity.getClosedPositionCount(),
+                entity.getImportableCount(),
+                entity.getDuplicateCount(),
+                entity.getSkippedCount(),
+                entity.isProAccess(),
+                entity.getRemainingTradeSlots(),
+                entity.isCanImport(),
+                entity.getBlockingMessage(),
+                trades
+        );
+    }
+
+    private TradeImportService.ImportPreviewTrade toServiceTrade(Mt5ImportPreview.PreviewTradeJson j) {
+        return new TradeImportService.ImportPreviewTrade(
+                j.getPositionId(),
+                j.getSymbol(),
+                j.getDirection(),
+                j.getVolume(),
+                j.getEntryTime(),
+                j.getExitTime(),
+                j.getEntryPrice(),
+                j.getExitPrice(),
+                j.getStopLoss(),
+                j.getTakeProfit(),
+                j.getPnl(),
+                j.getResult(),
+                j.getSession(),
+                j.getNote(),
+                j.isPlaceholderStopLoss(),
+                j.isPlaceholderTakeProfit(),
+                j.isDuplicate()
+        );
     }
 }
