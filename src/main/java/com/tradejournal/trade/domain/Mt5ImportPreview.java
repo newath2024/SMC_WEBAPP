@@ -23,6 +23,15 @@ public class Mt5ImportPreview {
     @Column(length = 36)
     private String id;
 
+    /**
+     * Version field for optimistic locking.
+     * Hibernate automatically increments this on each update and throws
+     * ObjectOptimisticLockingFailureException if the row was modified or
+     * deleted by another transaction — preventing stale updates.
+     */
+    @Version
+    private Long version;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
