@@ -43,3 +43,15 @@ data/
 .env
 .env.*
 !.env.local.example
+
+### Docs & Task Files ###
+fe_tasks/
+fe_api_reference.md
+implementation_plan.md
+PROJECT_OVERVIEW.md
+CLAUDE.md
+README.md
+
+### Scripts ###
+run-dev.sh
+run-local.sh
