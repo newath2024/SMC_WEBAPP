@@ -1,4 +1,7 @@
-# Task 10: Weekly Trading Coach Report
+# Task 10: Weekly Trading Coach Report [[newly_created]]
+
+> **[[newly_created]]** Backend REST endpoint implemented: `GET /api/reports/weekly`
+> Backend file: `src/main/java/com/tradejournal/analytics/controller/ApiWeeklyReportController.java`
 
 ## Objective
 
@@ -105,9 +108,29 @@ Generate complete HTML/CSS that translates to Next.js + Tailwind CSS + Recharts.
 
 **API Call:**
 ```ts
-// GET /api/analytics?period=THIS_WEEK
-// Response: { period, from, to, workspaceReport: { summary, aiReviewInsights, strategyEdgeScore, expectancyBySetup, mistakeImpact, rDistribution, ... } }
-// No dedicated weekly report endpoint exists — derive weekly report client-side from workspaceReport fields.
+// GET /api/reports/weekly
+// Response: WeeklyCoachReport object (see below)
+// Requires Pro plan — returns 403 for non-Pro users.
+// Optional: ?userId=<uuid> (admin-only, to view another user's report)
+// Optional: ?periodEnd=2026-03-15 (defaults to today)
+
+interface WeeklyCoachReport {
+  startDate: string;         // e.g. "2026-03-10"
+  endDate: string;           // e.g. "2026-03-16"
+  totalTrades: number;
+  avgProcessScore: number | null;
+  reviewedTrades: number;
+  manualReviewedTrades: number;
+  symbolCount: number;
+  sessionCount: number;
+  empty: boolean;
+  summary: string;
+  keyFindings: string[];
+  topMistakes: { rank: number; title: string; detail: string }[];
+  improvements: string[];
+  nextWeekPlan: string[];
+  confidenceNote: string;
+}
 ```
 
 **Components to build:**
@@ -123,14 +146,13 @@ Generate complete HTML/CSS that translates to Next.js + Tailwind CSS + Recharts.
 - `WeeklyReportNav` — back navigation
 
 **Data Derivation:**
-```ts
-// Compute from /api/analytics?period=THIS_WEEK:
-// - Top mistakes: sort workspaceReport.mistakeImpact by totalPnl ascending (most negative first)
-// - Key findings: derive from workspaceReport.summary + aiReviewInsights data
-// - Improvements: derive from positive metrics in workspaceReport
-// - Next week plan: static recommendations based on top mistakes
-// - Process score trend: use workspaceReport.processScoreDistribution if available, else show "Insufficient data"
-```
+The backend now provides a dedicated `/api/reports/weekly` endpoint that returns the full coaching report.
+No client-side derivation needed — use the response fields directly:
+- `keyFindings` → render as bullet list
+- `topMistakes` → render as ranked list with number badges
+- `improvements` → render as bullet list
+- `nextWeekPlan` → render as numbered action items
+- `confidenceNote` → render below summary card
 
 ---
 

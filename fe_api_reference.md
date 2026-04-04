@@ -11,6 +11,9 @@ Authorization: Bearer <accessToken>
 { "error": "message mô tả lỗi" }
 ```
 
+> **🔴 = Changed / incorrect in original docs (FE must handle)**
+> **🟡 = Minor / informational**
+
 ---
 
 ## 1. AUTH — `/api/auth`
@@ -159,8 +162,8 @@ Lấy danh sách trades (có filter).
       "note": "string",
       "createdAt": "2025-06-10T12:05:00",
       "updatedAt": "2025-06-10T12:05:00",
-      "setup": { 
-        "id": "uuid", "name": "SMC BOS", "description": "string", "active": true 
+      "setup": {
+        "id": "uuid", "name": "SMC BOS", "description": "string", "active": true
       },
       "setupName": "SMC BOS",
       "mistakes": [
@@ -168,7 +171,6 @@ Lấy danh sách trades (có filter).
       ],
       "user": {
         "id": "uuid", "username": "string", "email": "string"
-        // (Note: Toàn bộ object user entity có thể bị leak ở đây do Hibernate)
       }
     }
   ],
@@ -190,10 +192,10 @@ Lấy data cho form tạo/sửa trade (setups + mistake tags).
 ```json
 {
   "setups": [
-    { 
-      "id": "uuid", 
-      "name": "string", 
-      "description": "string", 
+    {
+      "id": "uuid",
+      "name": "string",
+      "description": "string",
       "active": true,
       "createdAt": "2025-06-10T12:00:00",
       "updatedAt": "2025-06-10T12:00:00",
@@ -201,9 +203,9 @@ Lấy data cho form tạo/sửa trade (setups + mistake tags).
     }
   ],
   "mistakeTags": [
-    { 
-      "id": "uuid", 
-      "name": "string", 
+    {
+      "id": "uuid",
+      "name": "string",
       "code": "CODE",
       "description": "string",
       "active": true,
@@ -218,6 +220,8 @@ Lấy data cho form tạo/sửa trade (setups + mistake tags).
 
 ### `POST /api/trades`
 Tạo trade mới.
+
+> 🔴 **CHANGE:** `setupId` is **required**. The request will fail with `400 Setup is required` if `setupId` is missing or blank.
 
 **Body:**
 ```json
@@ -251,15 +255,25 @@ Tạo trade mới.
 ### `GET /api/trades/{id}`
 Lấy chi tiết trade (kèm images + reviews).
 
-**Response `200 OK`:** Trade object đầy đủ + `images`, `review`, `aiReview`
+**Response `200 OK`:**
+```json
+{
+  "trade": { /* full trade object */ },
+  "images": [
+    { "id": "uuid", "imageUrl": "/uploads/images/uuid-chart.png", "imageType": "ENTRY | EXIT | OVERVIEW" }
+  ],
+  "review": { /* review object or null */ }
+}
+```
 
 ---
 
 ### `PUT /api/trades/{id}`
 Cập nhật trade.
 
-**Body:** Giống POST (không cần `setupId` là required, truyền nếu muốn thay đổi setup)
+> 🔴 **CHANGE:** `setupId` is **required** — same as POST.
 
+**Body:** Giống POST (truyền `setupId` bắt buộc)
 **Response `200 OK`:** Trade object đã cập nhật
 
 ---
@@ -267,9 +281,12 @@ Cập nhật trade.
 ### `DELETE /api/trades/{id}`
 Xóa một trade.
 
+> 🔴 **CHANGE:** Response does NOT include `deletedIds`.
+> Returns `{ "message": "Trade deleted" }` only.
+
 **Response `200 OK`:**
 ```json
-{ "message": "Trade deleted", "deletedIds": ["uuid"] }
+{ "message": "Trade deleted" }
 ```
 
 ---
@@ -277,13 +294,16 @@ Xóa một trade.
 ### `DELETE /api/trades`
 Xóa nhiều trades (bulk).
 
+> 🔴 **CHANGE:** Response format differs — returns `deleted` integer count, not `deletedIds` array.
+> Returns `{ "message": "Deleted N trades", "deleted": N }`
+
 **Body:**
 ```json
 { "tradeIds": ["uuid1", "uuid2"] }
 ```
 **Response `200 OK`:**
 ```json
-{ "message": "Deleted 2 trades", "deletedIds": ["uuid1", "uuid2"] }
+{ "message": "Deleted 2 trades", "deleted": 2 }
 ```
 
 ---
@@ -292,6 +312,8 @@ Xóa nhiều trades (bulk).
 
 ### `GET /api/trades/{id}/review`
 Lấy self-review của trade.
+
+> 🟡 **CHANGE:** Returns empty object `{}` instead of `404` when no review exists.
 
 **Response `200 OK`:**
 ```json
@@ -325,10 +347,11 @@ Lấy self-review của trade.
   "aiGeneratedAt": null,
   "createdAt": "2025-06-10T15:00:00",
   "updatedAt": "2025-06-10T15:00:00",
-  "trade": { "id": "uuid", "symbol": "XAUUSD" } 
+  "trade": { "id": "uuid", "symbol": "XAUUSD" }
 }
 ```
-> Trả `404` nếu chưa có review.
+
+> **🟡 Note:** Returns `{}` (empty object) instead of `404` when no review exists yet.
 
 ---
 
@@ -365,18 +388,33 @@ Trigger AI generate review (chạy synchronous, cần OpenAI key).
 
 **Body:** (không cần)
 
+> 🔴 **CHANGE:** Response fields do NOT match original docs.
+> - `classification` field is NOT present
+> - Field is `summary` (not `aiSummary`)
+> - Field is `suggestedMistakeTags` (not `aiMistakeTags`)
+> - No `qualityScore` — only `processScore`
+> - Additional `state` field returned
+
 **Response `200 OK`:**
 ```json
 {
   "message": "AI Review generated.",
   "review": {
-    "qualityScore": 85,
-    "classification": "A",
-    "aiSummary": "string",
-    "aiMistakeTags": ["FOMO", "Early entry"]
+    "state": "success",
+    "summary": "string",
+    "strengths": ["Strength 1", "Strength 2"],
+    "weaknesses": ["Weakness 1"],
+    "improvements": ["Improvement 1"],
+    "suggestedMistakeTags": ["FOMO", "Early entry"],
+    "confidence": "low | medium | high",
+    "model": "gpt-4.1-mini",
+    "generatedAt": "2025-06-10T15:00:00",
+    "processScore": 85
   }
 }
 ```
+
+> **🟡 Note:** On AI failure, `review.errorMessage` contains the error. The `state` field can be `"success"` or `"empty"`.
 
 ---
 
@@ -559,9 +597,25 @@ Upload screenshot TradingView → AI phân tích.
 ### `POST /api/trades/import/setup-suggestion`
 Tạo setup từ gợi ý AI.
 
-**Body:** Analysis object từ bước trên
+> 🔴 **CHANGE:** This endpoint uses **form parameters** (`@RequestParam`), NOT a JSON body.
+> The FE must send `multipart/form-data` with `name` and optional `description` fields.
 
-**Response `200 OK`:** Setup object mới tạo
+**Content-Type:** `multipart/form-data`
+
+| Field | Type | Ghi chú |
+|-------|------|---------|
+| `name` | string | **Required** — Tên setup |
+| `description` | string | Optional — Mô tả setup |
+
+**Response `200 OK`:**
+```json
+{
+  "message": "Setup created from suggestion.",
+  "setupId": "uuid",
+  "setupName": "SMC BOS",
+  "setupDescription": "string"
+}
+```
 
 ---
 
@@ -581,53 +635,47 @@ Dashboard + Workspace analytics.
 | `symbol` | string |
 | `setup` | string |
 
+> 🔴 **CHANGE:** `period` defaults to `"ALL"` (not `"THIS_MONTH"`). If omitted, returns all-time data.
+
+> 🔴 **CHANGE:** Response structure differs from original docs. Both `report` and `workspaceReport` are returned under separate keys. `from`/`to` are also at top level.
+
 **Response `200 OK`:**
 ```json
 {
   "period": "THIS_MONTH",
   "from": "2025-06-01",
   "to": "2025-06-30",
-  "workspaceReport": {
-    "summary": {
+  "report": {
+    "overview": {
       "totalTrades": 42,
       "winTrades": 26,
       "lossTrades": 14,
-      "netPnl": 1250.0,
+      "beTrades": 2,
+      "winRate": 61.9,
+      "totalPnl": 1250.0,
       "avgPnl": 29.76,
       "avgWinPnl": 185.0,
       "avgLossPnl": -88.0,
       "maxProfit": 300.0,
       "maxLoss": -150.0
     },
-    "aiReviewInsights": {
-      "reviewedTrades": 20,
-      "avgProcessScore": 85,
-      "goodProcessRate": 75.0,
-      "badProcessGoodOutcomeCount": 2,
-      "mostFrequentAiMistakeTag": "FOMO",
-      "mostFrequentAiMistakeTagCount": 5
-    },
-    "strategyEdgeScore": {
-      "score": 65,
-      "label": "Moderate",
-      "labelClass": "edge-moderate",
-      "explanation": "Edge reflects both performance and execution quality",
-      "expectancy": 1.25,
-      "avgProcessScore": 85,
-      "rStdDeviation": 1.5,
-      "badProcessRate": 25.0,
-      "reviewedTrades": 20,
-      "knownRTrades": 35
-    },
-    "expectancyBySetup": [
-      { "label": "SMC BOS", "trades": 20, "expectancy": 1.5, "totalPnl": 800.0 }
-    ],
-    "mistakeImpact": [
-      { "label": "FOMO Test", "trades": 8, "winRate": 12.5, "avgR": -1.0, "totalPnl": -300.0, "avgProcessScore": 40, "sourceLabel": "Manual", "sourceClass": "source-manual" }
-    ],
-    "rDistribution": [ { "label": "1R to 2R", "count": 15 } ],
-    "processScoreDistribution": [ { "label": "80-100", "count": 12 } ],
-    "holdingTimeDistribution": [ { "label": "1-4h", "trades": 18, "avgR": 1.5 } ]
+    "riskMetrics": { ... },
+    "processMetrics": { ... },
+    "bySetup": [...],
+    "bySession": [...],
+    "bySymbol": [...],
+    "equityCurve": [...],
+    "mistakeFrequency": [...]
+  },
+  "workspaceReport": {
+    "summary": { ... },
+    "aiReviewInsights": { ... },
+    "strategyEdgeScore": { ... },
+    "expectancyBySetup": [...],
+    "mistakeImpact": [...],
+    "rDistribution": [...],
+    "processScoreDistribution": [...],
+    "holdingTimeDistribution": [...]
   }
 }
 ```
@@ -641,16 +689,29 @@ Lấy report JSON tổng hợp (tương đương trang `/reports`).
 
 **Query params:** Giống `GET /api/analytics` (period, from, to, account, symbol, setup)
 
-**Response `200 OK`:** Giống response của `GET /api/analytics`
+> 🔴 **CHANGE:** Response structure is the same as `GET /api/analytics` — returns both `report` and `workspaceReport` keys (not `workspaceReport` directly at top level).
+
+**Response `200 OK`:**
+```json
+{
+  "period": "THIS_MONTH",
+  "from": "2025-06-01",
+  "to": "2025-06-30",
+  "report": { /* AnalyticsReport */ },
+  "workspaceReport": { /* AnalyticsWorkspaceReport */ }
+}
+```
 
 ---
 
-### `GET /api/analytics/reports/export?format=csv`
+### `GET /api/analytics/reports/export`
 Export report ra CSV. **Yêu cầu Pro plan.**
 
-**Query params:** `format=csv` + giống filter của reports
+> 🔴 **CHANGE:** `format=csv` is the default/only supported format. Omit `format` or set `format=csv`.
 
-**Response `200 OK`:**\
+**Query params:** Giống filter của reports
+
+**Response `200 OK`:**
 `Content-Type: text/csv`\
 `Content-Disposition: attachment; filename="reports_export_20250630_120000.csv"`
 
@@ -663,6 +724,8 @@ Export report ra CSV. **Yêu cầu Pro plan.**
 ### `GET /api/settings`
 Lấy profile + preferences của user hiện tại.
 
+> 🟡 **CHANGE:** `user.name` maps to `username` — there is no separate `name` field on the User entity.
+
 **Response `200 OK`:**
 ```json
 {
@@ -670,16 +733,16 @@ Lấy profile + preferences của user hiện tại.
     "id": "uuid",
     "username": "string",
     "email": "string",
-    "name": "string",
-    "timezone": "Asia/Ho_Chi_Minh",
-    "country": "VN",
+    "name": "string (same as username)",
+    "timezone": "Asia/Bangkok",
+    "country": "Thailand",
     "avatarDataUrl": "data:image/png;base64,..."
   },
   "preferences": {
-    "defaultAccount": "ICMarkets",
+    "defaultAccount": "Personal Journal Account",
     "preferredCurrency": "USD",
-    "riskUnit": "DOLLAR",
-    "chartTimezone": "Asia/Ho_Chi_Minh"
+    "riskUnit": "R_MULTIPLE",
+    "chartTimezone": "Asia/Bangkok"
   }
 }
 ```
@@ -691,27 +754,32 @@ Cập nhật profile.
 
 **Content-Type:** `multipart/form-data`
 
-| Field | Type |
-|-------|------|
-| `name` | string |
-| `email` | string |
-| `timezone` | string |
-| `country` | string |
-| `avatarFile` | File (optional) |
-| `removeAvatar` | boolean (optional) |
+| Field | Type | Ghi chú |
+|-------|------|---------|
+| `name` | string | |
+| `email` | string | |
+| `timezone` | string | |
+| `country` | string | |
+| `avatarFile` | File | Optional |
+| `removeAvatar` | boolean | Optional |
 
 ---
 
 ### `POST /api/settings/preferences`
 Cập nhật trading preferences.
 
+> 🔴 **CHANGE:** `riskUnit` accepts only `R_MULTIPLE` or `CURRENCY`
+> (Original docs incorrectly listed `DOLLAR | PERCENT | R`)
+
+**Content-Type:** `application/json`
+
 **Body:**
 ```json
 {
-  "defaultAccount": "ICMarkets",
+  "defaultAccount": "Personal Journal Account",
   "preferredCurrency": "USD",
-  "riskUnit": "DOLLAR | PERCENT | R",
-  "chartTimezone": "Asia/Ho_Chi_Minh"
+  "riskUnit": "R_MULTIPLE | CURRENCY",
+  "chartTimezone": "Asia/Bangkok"
 }
 ```
 
@@ -791,7 +859,7 @@ Lấy thông tin plan, limits, invoices.
     "trialDaysRemaining": 7
   },
   "limits": {
-    "tradeLimit": 100,
+    "tradeLimit": "Unlimited" | 100,
     "tradesUsed": 42,
     "storageLimitGb": 2,
     "storageUsedGb": 0.01,
@@ -841,6 +909,24 @@ Danh sách tất cả users.
 
 ---
 
+### `GET /api/admin/users/{id}` 🆕
+Xem chi tiết user cụ thể.
+
+**Response `200 OK`:**
+```json
+{
+  "id": "uuid",
+  "username": "string",
+  "email": "string",
+  "role": "USER | ADMIN",
+  "planType": "STANDARD | PRO",
+  "active": true,
+  "createdAt": "2025-01-01T00:00:00"
+}
+```
+
+---
+
 ### `GET /api/admin/users/{id}/trades`
 Xem trades của user cụ thể.
 
@@ -870,6 +956,11 @@ Upgrade user → PRO.
 
 ### `DELETE /api/admin/users/{id}`
 Xóa user và toàn bộ trades.
+
+**Response `200 OK`:**
+```json
+{ "message": "User deleted" }
+```
 
 ---
 
@@ -905,6 +996,130 @@ Stripe webhook — **không cần JWT auth**. Xác thực qua `Stripe-Signature`
 
 ---
 
+## 14. WEEKLY REPORT — `/api/reports` [[newly_created]]
+
+> **[[newly_created]]** New REST endpoint — was page-only before.
+
+### `GET /api/reports/weekly`
+Weekly Trading Coach Report. **Pro only** (returns 403 for non-Pro).
+
+**Query params (optional):**
+
+| Param | Type | Ghi chú |
+|-------|------|---------|
+| `userId` | string | Admin-only: view another user's report |
+| `periodEnd` | ISO date | End date of the 7-day window (default: today) |
+
+**Response 200 OK:**
+```json
+{
+  "startDate": "2026-03-10",
+  "endDate": "2026-03-16",
+  "totalTrades": 23,
+  "avgProcessScore": 74,
+  "reviewedTrades": 19,
+  "manualReviewedTrades": 15,
+  "symbolCount": 2,
+  "sessionCount": 3,
+  "empty": false,
+  "summary": "For Mar 10 - Mar 16, execution quality was decent...",
+  "keyFindings": ["Execution was solid, not elite...", "Trade frequency was high..."],
+  "topMistakes": [
+    { "rank": 1, "title": "Incomplete self-review", "detail": "5 of 23 trades lack checklist evidence..." }
+  ],
+  "improvements": ["Make the post-trade review mandatory..."],
+  "nextWeekPlan": ["Trade only XAUUSD unless a second market clearly matches..."],
+  "confidenceNote": "Moderate confidence. The coaching is directionally useful..."
+}
+```
+
+---
+
+## 15. USER SETTINGS (PASSWORD, NOTIFICATIONS, EXPORT) — `/api/settings` [[newly_created]]
+
+> **[[newly_created]]** New REST endpoints — were page-only before.
+
+### `POST /api/settings/password`
+Đổi mật khẩu.
+
+**Body:**
+```json
+{
+  "currentPassword": "string",
+  "newPassword": "string",
+  "confirmPassword": "string"
+}
+```
+
+**Response 200 OK:**
+```json
+{ "status": "success", "message": "Password updated successfully." }
+```
+
+**Error 400:**
+```json
+{ "error": "Current password is incorrect" }
+```
+
+---
+
+### `POST /api/settings/notifications`
+Cập nhật notification preferences.
+
+**Body:**
+```json
+{
+  "emailNotificationsEnabled": true,
+  "weeklySummaryEnabled": false,
+  "billingNotificationsEnabled": true
+}
+```
+
+**Response 200 OK:**
+```json
+{ "status": "success", "message": "Notification preferences updated." }
+```
+
+---
+
+### `GET /api/settings/export/all`
+Export toàn bộ dữ liệu tài khoản (JSON).
+
+**Response 200 OK:**
+`Content-Type: application/json`\
+`Content-Disposition: attachment; filename="tradejournal_account_export_20260315_143022.json"`
+
+---
+
+### `GET /api/settings/export/trades`
+Export lịch sử trades (CSV).
+
+**Response 200 OK:**
+`Content-Type: text/csv`\
+`Content-Disposition: attachment; filename="tradejournal_trades_export_20260315_143022.csv"`
+
+---
+
+## 16. NOT YET EXPOSED — Page-only features 🟡
+
+The following features exist as Thymeleaf pages but have **no REST API** yet.
+
+### Analytics Workspace Extra Filters 🟡
+The analytics page (`/analytics`) supports additional filter params beyond the API:
+
+| Extra Param | Description |
+|-------------|-------------|
+| `processScoreRange` | e.g. `70-100`, `0-69` |
+| `classification` | Filter by AI process/outcome classification |
+| `mistakeTag` | Filter by mistake tag name |
+
+---
+
+### Admin Settings — `GET /admin/settings` + `POST /admin/settings` 🟡
+Platform settings management. Page-only.
+
+---
+
 ## Phụ lục — HTTP Status Codes
 
 | Code | Ý nghĩa |
@@ -924,7 +1139,7 @@ Stripe webhook — **không cần JWT auth**. Xác thực qua `Stripe-Signature`
 | `result` | `WIN`, `LOSS`, `BREAKEVEN` |
 | `session` | `LONDON`, `NEW_YORK`, `ASIA`, `OTHER` |
 | `period` | `TODAY`, `THIS_WEEK`, `LAST_WEEK`, `THIS_MONTH`, `LAST_MONTH`, `THIS_YEAR`, `CUSTOM`, `ALL` |
-| `riskUnit` | `DOLLAR`, `PERCENT`, `R` |
+| `riskUnit` | `R_MULTIPLE`, `CURRENCY` |
 | `planType` | `STANDARD`, `PRO` |
 | `role` | `USER`, `ADMIN` |
 | `imageType` | `ENTRY`, `EXIT`, `OVERVIEW` |

@@ -1,4 +1,11 @@
-# Task 13: Settings Page — 4-Section SPA
+# Task 13: Settings Page — 4-Section SPA [[changes]]
+
+> **[[changes]]** Backend REST endpoints newly created:
+> - `POST /api/settings/password` — change password (was page-only before)
+> - `POST /api/settings/notifications` — update notification preferences (was page-only before)
+> - `GET /api/settings/export/all` — export all data as JSON (was page-only before)
+> - `GET /api/settings/export/trades` — export trades as CSV (was page-only before)
+> Backend file: `src/main/java/com/tradejournal/settings/controller/ApiUserSettingsController.java`
 
 ## Objective
 
@@ -162,6 +169,21 @@ Generate complete HTML/CSS that translates to Next.js + Tailwind CSS."
 
 // POST /api/settings/preferences (JSON)
 // Body: { defaultAccount, preferredCurrency, riskUnit, chartTimezone }
+
+// POST /api/settings/password (JSON) [[newly_created]]
+// Body: { currentPassword, newPassword, confirmPassword }
+// Response: { status: "success", message: "Password updated successfully." }
+// Errors: 400 with { error: "..." } on validation failure
+
+// POST /api/settings/notifications (JSON) [[newly_created]]
+// Body: { emailNotificationsEnabled: boolean, weeklySummaryEnabled: boolean, billingNotificationsEnabled: boolean }
+// Response: { status: "success", message: "Notification preferences updated." }
+
+// GET /api/settings/export/all [[newly_created]]
+// Response: file download (application/json)
+
+// GET /api/settings/export/trades [[newly_created]]
+// Response: file download (text/csv)
 ```
 
 **State Management:**
@@ -215,4 +237,4 @@ Use the prompt from Step 1 above.
 - Global save bar: `position: fixed; bottom: 0; left: 0; right: 0` with z-index
 - Avatar removal: `removeAvatar: true` boolean field
 - Use `multipart/form-data` for profile update (avatar file), `application/json` for preferences
-- Password change: **Backend not yet implemented.** Build the form UI with react-hook-form validation, but show "Coming soon" state in the Security section. Do NOT call a non-existent endpoint.
+- Password change: Backend implemented at `POST /api/settings/password`. Build the form with react-hook-form validation. Password strength indicator: red < 4 chars, amber 4-7, green ≥ 8.

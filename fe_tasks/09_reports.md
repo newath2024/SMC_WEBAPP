@@ -1,4 +1,6 @@
-# Task 09: Reports Center
+# Task 09: Reports Center [[changes]]
+
+> **[[changes]]** Response shape for `GET /api/analytics/reports` now includes both `report` and `workspaceReport` keys (not `workspaceReport` directly at top level). See `fe_api_reference.md` for updated shape.
 
 ## Objective
 
@@ -126,8 +128,8 @@ Generate complete HTML/CSS that translates to Next.js + Tailwind CSS + Recharts.
 **API Calls:**
 ```ts
 // GET /api/analytics/reports?period=30D&from=...&to=...
-// Response: { period, from, to, workspaceReport: { summary, expectancyBySetup, mistakeImpact, rDistribution, holdingTimeDistribution } }
-// See Task 04 for full interface. Use workspaceReport fields directly.
+// Response: { period, from, to, report: AnalyticsReport, workspaceReport: AnalyticsWorkspaceReport }
+// Both 'report' and 'workspaceReport' keys are present — see fe_api_reference.md
 
 // GET /api/analytics/reports/export?format=csv&period=30D
 // Response: text/csv file download (Content-Type: text/csv)
@@ -176,7 +178,6 @@ Use the prompt from Step 1 above.
 
 ## Notes
 
-- Reports uses the same API as analytics (`/api/analytics/reports`) which may return subset of data
 - CSV export is a file download — use `URL.createObjectURL(blob)` trick
 - Pro feature check: use `useAuthStore().user.planType`
 - Period pills match analytics page for consistency

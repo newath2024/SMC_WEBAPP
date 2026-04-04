@@ -134,21 +134,21 @@ public class ApiSettingsController {
     public ResponseEntity<?> getMistakes(HttpServletRequest request) {
         User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
         if (currentUser == null) return ResponseEntity.status(401).build();
-        return ResponseEntity.ok(mistakeTagService.findAll());
+        return ResponseEntity.ok(mistakeTagService.findAllVisibleToUser(currentUser.getId()));
     }
 
     @PostMapping("/mistakes")
     public ResponseEntity<?> createMistake(@RequestBody MistakeTag payload, HttpServletRequest request) {
         User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
         if (currentUser == null) return ResponseEntity.status(401).build();
-        return ResponseEntity.ok(mistakeTagService.create(null, payload.getName(), payload.getDescription()));
+        return ResponseEntity.ok(mistakeTagService.createForUser(null, payload.getName(), payload.getDescription(), currentUser));
     }
 
     @DeleteMapping("/mistakes/{id}")
     public ResponseEntity<?> deleteMistake(@PathVariable String id, HttpServletRequest request) {
         User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
         if (currentUser == null) return ResponseEntity.status(401).build();
-        mistakeTagService.delete(id);
+        mistakeTagService.deleteForUser(id, currentUser.getId());
         return ResponseEntity.ok().build();
     }
 }
