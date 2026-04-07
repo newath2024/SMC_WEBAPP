@@ -1,0 +1,403 @@
+### ============================================================
+### SMC Trading Journal — API Test File (VSCode REST Client)
+### ============================================================
+### Cách dùng: Cài extension "REST Client" trên VSCode
+### Sau đó click "Send Request" phía trên mỗi request
+### ============================================================
+
+@baseUrl = http://localhost:8082
+@token = eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJhZDIzZDA3Ni0yNzJiLTQwMjItYjJkZi1jY2VlMjcyNzZjODkiLCJpYXQiOjE3NzQ2NzU3NzUsImV4cCI6MTc3NDc2MjE3NX0.4Bbwm6A0iiCIWNehT5b_8_C7mLZQeGjiJ3xZo1vlWrvp4JClOFXC_CvDDH2N_B13bM-CUIUz0tQHIDGHSi2kqA
+
+### ============================================================
+### AUTH
+### ============================================================
+
+### [1] Đăng ký tài khoản mới
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "testuser",
+  "email": "test@example.com",
+  "password": "Test@123456"
+}
+
+###
+
+### [2] Đăng nhập (copy token từ response → thay vào @token ở trên)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "usernameOrEmail": "testuser",
+  "password": "Test@123456"
+}
+
+###
+
+### [3] Lấy thông tin user hiện tại (cần token)
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}
+
+###
+
+### [4] Đăng xuất
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer {{token}}
+
+###
+
+### [5] Test không có token → phải trả 401
+GET {{baseUrl}}/api/auth/me
+
+
+### ============================================================
+### TRADES
+### ============================================================
+
+### [6] Lấy danh sách trades
+GET {{baseUrl}}/api/trades
+Authorization: Bearer {{token}}
+
+###
+
+### [7] Lấy trades có filter
+GET {{baseUrl}}/api/trades?result=WIN&from=2025-01-01&to=2025-12-31
+Authorization: Bearer {{token}}
+
+###
+
+### [8] Lấy form data (setups + mistake tags)
+GET {{baseUrl}}/api/trades/form-data
+Authorization: Bearer {{token}}
+
+###
+
+### [9] Tạo trade mới (thay setupId bằng ID thực từ form-data)
+# @name createTrade
+POST {{baseUrl}}/api/trades
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "symbol": "XAUUSD",
+  "direction": "BUY",
+  "result": "WIN",
+  "accountLabel": "ICMarkets",
+  "htf": "H4",
+  "ltf": "M15",
+  "entryPrice": 2650.0,
+  "exitPrice": 2680.0,
+  "stopLoss": 2635.0,
+  "takeProfit": 2685.0,
+  "positionSize": 0.1,
+  "entryTime": "2025-06-10T08:00:00",
+  "exitTime": "2025-06-10T12:00:00",
+  "note": "Tạo bằng API test",
+  "setupId": "d8bcb119-8a9c-4fa4-93ad-1f12eec80ece"
+}
+
+###
+
+### [10] Lấy chi tiết trade
+# Thay TRADE_ID bằng ID từ response bước [9] hoặc [6]
+@tradeId = REPLACE_WITH_REAL_TRADE_ID
+
+GET {{baseUrl}}/api/trades/{{tradeId}}
+Authorization: Bearer {{token}}
+
+###
+
+### [11] Cập nhật trade
+PUT {{baseUrl}}/api/trades/{{tradeId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "symbol": "XAUUSD",
+  "direction": "BUY",
+  "result": "WIN",
+  "entryPrice": 2650.0,
+  "exitPrice": 2682.0,
+  "stopLoss": 2635.0,
+  "takeProfit": 2685.0,
+  "positionSize": 0.1,
+  "entryTime": "2025-06-10T08:00:00",
+  "exitTime": "2025-06-10T12:30:00",
+  "note": "Đã cập nhật qua API",
+  "setupId": "REPLACE_WITH_REAL_SETUP_ID"
+}
+
+###
+
+### [12] Xóa trade
+DELETE {{baseUrl}}/api/trades/{{tradeId}}
+Authorization: Bearer {{token}}
+
+###
+
+### [13] Xóa nhiều trades
+DELETE {{baseUrl}}/api/trades
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tradeIds": ["ID1", "ID2"]
+}
+
+
+### ============================================================
+### TRADE REVIEW
+### ============================================================
+
+### [14] Lấy review của trade
+GET {{baseUrl}}/api/trades/{{tradeId}}/review
+Authorization: Bearer {{token}}
+
+###
+
+### [15] Lưu self-review
+POST {{baseUrl}}/api/trades/{{tradeId}}/review
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "followedPlan": true,
+  "hadConfirmation": true,
+  "respectedRisk": true,
+  "alignedHtfBias": true,
+  "correctSession": true,
+  "correctSetup": true,
+  "correctPoi": true,
+  "hadFomo": false,
+  "enteredBeforeNews": false,
+  "entryTimingRating": 4,
+  "exitQualityRating": 4,
+  "wouldTakeAgain": true,
+  "postTradeReview": "Trade đúng plan, entry đẹp",
+  "lessonLearned": "Chờ confirmation thêm là được"
+}
+
+###
+
+### [16] Generate AI Review (cần OPENAI_API_KEY)
+POST {{baseUrl}}/api/trades/{{tradeId}}/ai-review/generate
+Authorization: Bearer {{token}}
+
+
+### ============================================================
+### TRADE IMAGES
+### ============================================================
+
+### [17] Lấy danh sách ảnh của trade
+GET {{baseUrl}}/api/trades/{{tradeId}}/images
+Authorization: Bearer {{token}}
+
+###
+
+### [18] Upload ảnh cho trade (dùng Postman/form-data)
+# Dùng Postman: POST {{baseUrl}}/api/trades/{{tradeId}}/images
+# Body: form-data, key=files, value=<chọn ảnh>
+# Authorization: Bearer {{token}}
+
+###
+
+### [19] Xóa ảnh
+@imageId = REPLACE_WITH_IMAGE_ID
+
+DELETE {{baseUrl}}/api/trades/{{tradeId}}/images/{{imageId}}
+Authorization: Bearer {{token}}
+
+
+### ============================================================
+### ANALYTICS
+### ============================================================
+
+### [20] Analytics tổng quan (tất cả thời gian)
+GET {{baseUrl}}/api/analytics
+Authorization: Bearer {{token}}
+
+###
+
+### [21] Analytics theo khoảng thời gian
+GET {{baseUrl}}/api/analytics?period=THIS_MONTH
+Authorization: Bearer {{token}}
+
+###
+
+### [22] Analytics custom range
+GET {{baseUrl}}/api/analytics?period=CUSTOM&from=2025-01-01&to=2025-06-30
+Authorization: Bearer {{token}}
+
+
+### ============================================================
+### SETTINGS
+### ============================================================
+
+### [23] Lấy thông tin settings
+GET {{baseUrl}}/api/settings
+Authorization: Bearer {{token}}
+
+###
+
+### [24] Cập nhật preferences
+POST {{baseUrl}}/api/settings/preferences
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "defaultAccount": "ICMarkets",
+  "preferredCurrency": "USD",
+  "riskUnit": "DOLLAR",
+  "chartTimezone": "Asia/Ho_Chi_Minh"
+}
+
+###
+
+### [25] Lấy danh sách setups
+GET {{baseUrl}}/api/settings/setups
+Authorization: Bearer {{token}}
+
+###
+
+### [26] Tạo setup mới
+POST {{baseUrl}}/api/settings/setups
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "SMC BOS + ChoCH",
+  "description": "Break of structure + change of character"
+}
+
+###
+
+### [27] Lấy danh sách mistake tags
+GET {{baseUrl}}/api/settings/mistakes
+Authorization: Bearer {{token}}
+
+###
+
+### [28] Tạo mistake tag
+POST {{baseUrl}}/api/settings/mistakes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "FOMO",
+  "description": "Fear of missing out"
+}
+
+
+### ============================================================
+### BILLING
+### ============================================================
+
+### [29] Lấy thông tin billing
+GET {{baseUrl}}/api/billing
+Authorization: Bearer {{token}}
+
+
+### ============================================================
+### ADMIN (cần tài khoản ADMIN)
+### ============================================================
+
+### [30] Lấy metrics hệ thống
+GET {{baseUrl}}/api/admin/metrics
+Authorization: Bearer {{token}}
+
+###
+
+### [31] Lấy danh sách tất cả users
+GET {{baseUrl}}/api/admin/users
+Authorization: Bearer {{token}}
+
+###
+
+### [32] Toggle active/inactive user
+@targetUserId = REPLACE_WITH_USER_ID
+
+POST {{baseUrl}}/api/admin/users/{{targetUserId}}/toggle-active
+Authorization: Bearer {{token}}
+
+###
+
+### [33] Upgrade user lên PRO
+POST {{baseUrl}}/api/admin/users/{{targetUserId}}/upgrade
+Authorization: Bearer {{token}}
+
+###
+
+### [34] Xem trades của user cụ thể
+GET {{baseUrl}}/api/admin/users/{{targetUserId}}/trades
+Authorization: Bearer {{token}}
+
+
+### ============================================================
+### MT5 IMPORT
+### ============================================================
+
+### [35] Preview MT5 import (dùng Postman cho multipart file upload)
+# Dùng Postman: POST {{baseUrl}}/api/trades/import/mt5/preview
+# Body: form-data
+#   - file: <chọn file .xlsx MT5 export>
+#   - setupName: MT5 Import (optional)
+#   - defaultHtf: H1 (optional)
+#   - defaultLtf: M5 (optional)
+#   - sessionMode: AUTO (optional)
+# Authorization: Bearer {{token}}
+
+###
+
+### [36] Confirm MT5 import (thay previewId bằng ID từ bước [35])
+@previewId = REPLACE_WITH_PREVIEW_ID
+
+POST {{baseUrl}}/api/trades/import/mt5/confirm
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "previewId": "{{previewId}}"
+}
+
+###
+
+### [37] Cancel MT5 import
+POST {{baseUrl}}/api/trades/import/mt5/cancel
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "previewId": "{{previewId}}"
+}
+
+
+### ============================================================
+### ANALYTICS REPORTS
+### ============================================================
+
+### [38] Lấy reports (tất cả thời gian)
+GET {{baseUrl}}/api/analytics/reports
+Authorization: Bearer {{token}}
+
+###
+
+### [39] Lấy reports theo khoảng thời gian
+GET {{baseUrl}}/api/analytics/reports?period=THIS_MONTH
+Authorization: Bearer {{token}}
+
+###
+
+### [40] Export reports CSV (Pro feature)
+GET {{baseUrl}}/api/analytics/reports/export?format=csv&period=ALL
+Authorization: Bearer {{token}}
+
+
+### ============================================================
+### ADMIN ANALYTICS (cần tài khoản ADMIN)
+### ============================================================
+
+### [41] Admin analytics overview
+GET {{baseUrl}}/api/admin/analytics
+Authorization: Bearer {{token}}
+

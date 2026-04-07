@@ -91,4 +91,8 @@ public class UserService {
             throw new IllegalStateException(message);
         }
     }
+
+    public User getUserById(String id) {
+        return userRepository.findById(id).orElse(null);
+    }
 }

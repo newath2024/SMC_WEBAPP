@@ -6,7 +6,8 @@ import com.tradejournal.trade.domain.TradeImage;
 import com.tradejournal.trade.service.TradeImageService;
 import com.tradejournal.trade.service.TradeService;
 import com.tradejournal.auth.service.UserService;
-import jakarta.servlet.http.HttpSession;
+import com.tradejournal.shared.security.JwtAuthFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -40,9 +41,9 @@ public class TradeImageApiController {
             @PathVariable String id,
             @RequestParam("files") MultipartFile[] files,
             @RequestParam(value = "imageType", required = false) String imageType,
-            HttpSession session
+            HttpServletRequest request
     ) {
-        User currentUser = userService.getCurrentUser(session);
+        User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Unauthorized"));
@@ -84,13 +85,36 @@ public class TradeImageApiController {
         }
     }
 
+    @GetMapping("/{id}/images")
+    public ResponseEntity<?> getImages(
+            @PathVariable String id,
+            HttpServletRequest request
+    ) {
+        User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "Unauthorized"));
+        }
+
+        try {
+            Trade trade = userService.isAdmin(currentUser)
+                    ? tradeService.findByIdForAdmin(id)
+                    : tradeService.findByIdForUser(id, currentUser.getId());
+
+            List<TradeImage> images = tradeImageService.findByTradeId(trade.getId());
+            return ResponseEntity.ok(images);
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
     @DeleteMapping("/{id}/images/{imageId}")
     public ResponseEntity<?> deleteImage(
             @PathVariable String id,
             @PathVariable String imageId,
-            HttpSession session
+            HttpServletRequest request
     ) {
-        User currentUser = userService.getCurrentUser(session);
+        User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Unauthorized"));
