@@ -31,3 +31,17 @@ jwt:
   secret: ${JWT_SECRET:tradejournal-dev-secret-key-must-be-at-least-256-bits-long-change-in-prod}
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}  # 24 hours
   allowed-origins: ${JWT_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,https://smc-fe-psi.vercel.app}
+
+spring.mail:
+  host: ${MAIL_HOST:smtp.gmail.com}
+  port: ${MAIL_PORT:587}
+  username: ${MAIL_USERNAME:}
+  password: ${MAIL_PASSWORD:}
+  properties.mail.smtp:
+    auth: true
+    starttls.enable: true
+    timeout: 5000
+
+app:
+  base-url: ${APP_BASE_URL:http://localhost:3000}
+  reset-token-expiry-minutes: ${RESET_TOKEN_EXPIRY_MINUTES:30}

@@ -42,6 +42,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         // Public endpoints that do not require authentication
         return path.equals("/api/auth/login")
                 || path.equals("/api/auth/register")
+                || path.equals("/api/auth/forgot-password")
+                || path.equals("/api/auth/reset-password")
                 || path.startsWith("/webhooks/")
                 || path.startsWith("/uploads/")
                 || path.startsWith("/actuator/");
