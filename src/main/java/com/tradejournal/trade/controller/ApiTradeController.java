@@ -180,6 +180,30 @@ public class ApiTradeController {
         }
     }
 
+    @PatchMapping("/{id}/mistakes")
+    public ResponseEntity<?> updateTradeMistakes(
+            @PathVariable String id,
+            @RequestBody Map<String, Object> payload,
+            HttpServletRequest request
+    ) {
+        User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
+        if (currentUser == null) return ResponseEntity.status(401).body(Map.of("error", "Not authenticated"));
+
+        try {
+            List<String> mistakeIds = extractMistakeIds(payload);
+
+            Trade trade = userService.isAdmin(currentUser)
+                    ? tradeService.findByIdForAdmin(id)
+                    : tradeService.findByIdForUser(id, currentUser.getId());
+
+            tradeService.saveForUser(trade, currentUser, mistakeIds, null);
+
+            return ResponseEntity.ok(Map.of("message", "Mistakes updated"));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.status(404).body(Map.of("error", ex.getMessage()));
+        }
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteTrade(@PathVariable String id, HttpServletRequest request) {
         User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
