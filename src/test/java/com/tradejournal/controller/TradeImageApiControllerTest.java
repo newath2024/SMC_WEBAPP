@@ -3,10 +3,10 @@ package com.tradejournal.controller;
 import com.tradejournal.auth.domain.User;
 import com.tradejournal.auth.service.UserService;
 import com.tradejournal.trade.controller.TradeImageApiController;
+import com.tradejournal.shared.security.JwtAuthFilter;
 import com.tradejournal.trade.domain.Trade;
 import com.tradejournal.trade.service.TradeImageService;
 import com.tradejournal.trade.service.TradeService;
-import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,14 +55,14 @@ class TradeImageApiControllerTest {
         Trade trade = new Trade();
         trade.setId("trade-1");
 
-        when(userService.getCurrentUser(any(HttpSession.class))).thenReturn(user);
         when(userService.isAdmin(user)).thenReturn(false);
         when(tradeService.findEditableByIdForUser("trade-1", "user-1")).thenReturn(trade);
         when(userService.resolveImageLimitPerTrade(user)).thenReturn(1);
         when(tradeImageService.findByTradeId("trade-1")).thenReturn(List.of());
 
         mockMvc.perform(multipart("/api/trades/{id}/images", "trade-1")
-                        .file(new MockMultipartFile("files", "", "image/png", new byte[0])))
+                        .file(new MockMultipartFile("files", "", "image/png", new byte[0]))
+                        .requestAttr(JwtAuthFilter.USER_ATTRIBUTE, user))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Choose at least one image to upload."));
 
