@@ -120,6 +120,28 @@ public class ApiSettingsController {
         return ResponseEntity.ok(setupService.create(payload.getName(), payload.getDescription(), currentUser));
     }
 
+    @PutMapping("/setups/{id}")
+    public ResponseEntity<?> updateSetup(
+            @PathVariable String id,
+            @RequestBody Setup payload,
+            HttpServletRequest request
+    ) {
+        User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
+        if (currentUser == null) return ResponseEntity.status(401).build();
+        try {
+            Setup updated = setupService.updateForUser(
+                    id,
+                    currentUser.getId(),
+                    payload.getName(),
+                    payload.getDescription(),
+                    payload.isActive()
+            );
+            return ResponseEntity.ok(updated);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @DeleteMapping("/setups/{id}")
     public ResponseEntity<?> deleteSetup(@PathVariable String id, HttpServletRequest request) {
         User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
@@ -142,6 +164,29 @@ public class ApiSettingsController {
         User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
         if (currentUser == null) return ResponseEntity.status(401).build();
         return ResponseEntity.ok(mistakeTagService.createForUser(null, payload.getName(), payload.getDescription(), currentUser));
+    }
+
+    @PutMapping("/mistakes/{id}")
+    public ResponseEntity<?> updateMistake(
+            @PathVariable String id,
+            @RequestBody MistakeTag payload,
+            HttpServletRequest request
+    ) {
+        User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
+        if (currentUser == null) return ResponseEntity.status(401).build();
+        try {
+            MistakeTag updated = mistakeTagService.updateForUser(
+                    id,
+                    null,
+                    payload.getName(),
+                    payload.getDescription(),
+                    payload.isActive(),
+                    currentUser.getId()
+            );
+            return ResponseEntity.ok(updated);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     @DeleteMapping("/mistakes/{id}")

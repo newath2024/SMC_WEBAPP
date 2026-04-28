@@ -30,7 +30,7 @@ openai:
 jwt:
   secret: ${JWT_SECRET:tradejournal-dev-secret-key-must-be-at-least-256-bits-long-change-in-prod}
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}  # 24 hours
-  allowed-origins: ${JWT_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,https://smc-fe-psi.vercel.app}
+  allowed-origins: ${JWT_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000,https://smc-fe-psi.vercel.app}
 
 spring.mail:
   host: ${MAIL_HOST:smtp.gmail.com}

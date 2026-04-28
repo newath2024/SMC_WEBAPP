@@ -23,7 +23,7 @@ import java.util.List;
 @Configuration
 public class SecurityConfig {
 
-    @Value("${jwt.allowed-origins:http://localhost:5173,http://localhost:3000}")
+    @Value("${jwt.allowed-origins:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000}")
     private List<String> allowedOrigins;
 
     private final JwtAuthFilter jwtAuthFilter;

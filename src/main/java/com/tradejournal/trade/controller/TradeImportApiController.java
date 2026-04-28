@@ -6,13 +6,11 @@ import com.tradejournal.shared.security.JwtAuthFilter;
 import com.tradejournal.trade.domain.Mt5ImportPreview;
 import com.tradejournal.trade.repository.Mt5ImportPreviewRepository;
 import com.tradejournal.trade.service.TradeImportService;
-import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -29,18 +27,15 @@ public class TradeImportApiController {
     private final TradeImportService tradeImportService;
     private final UserService userService;
     private final Mt5ImportPreviewRepository previewRepository;
-    private final EntityManager entityManager;
 
     public TradeImportApiController(
             TradeImportService tradeImportService,
             UserService userService,
-            Mt5ImportPreviewRepository previewRepository,
-            EntityManager entityManager
+            Mt5ImportPreviewRepository previewRepository
     ) {
         this.tradeImportService = tradeImportService;
         this.userService = userService;
         this.previewRepository = previewRepository;
-        this.entityManager = entityManager;
     }
 
     @PostMapping(value = "/mt5/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -110,7 +105,6 @@ public class TradeImportApiController {
         }
     }
 
-    @Transactional
     @PostMapping("/mt5/confirm")
     public ResponseEntity<?> confirmMt5Import(
             @RequestBody Map<String, String> body,
@@ -144,10 +138,7 @@ public class TradeImportApiController {
         try {
             TradeImportService.ImportResult result = tradeImportService.confirmImport(currentUser, preview);
 
-            // Use EntityManager.remove() instead of raw @Query delete so Hibernate
-            // keeps the persistence context consistent and won't try to UPDATE
-            // the already-deleted entity on flush.
-            entityManager.remove(entityManager.contains(entity) ? entity : entityManager.merge(entity));
+            previewRepository.deleteById(entity.getId());
 
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("message", "Import completed successfully.");
@@ -167,7 +158,6 @@ public class TradeImportApiController {
         }
     }
 
-    @Transactional
     @PostMapping("/mt5/cancel")
     public ResponseEntity<?> cancelMt5Import(
             @RequestBody Map<String, String> body,
@@ -181,7 +171,8 @@ public class TradeImportApiController {
 
         String previewId = body != null ? body.get("previewId") : null;
         previewRepository.findByIdAndUserId(previewId, currentUser.getId())
-                .ifPresent(entityManager::remove);
+                .map(Mt5ImportPreview::getId)
+                .ifPresent(previewRepository::deleteById);
         return ResponseEntity.ok(Map.of("message", "MT5 import preview cleared."));
     }
 
