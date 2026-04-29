@@ -608,7 +608,7 @@ public class TradeService {
 
         List<Trade> filteredTrades = trades.stream()
                 .filter(trade -> matchesContainsFilter(trade.getSymbol(), safeCriteria.symbol()))
-                .filter(trade -> matchesExactFilter(trade.getSetupName(), safeCriteria.setup()))
+                .filter(trade -> matchesSetupFilter(trade, safeCriteria.setup()))
                 .filter(trade -> matchesExactFilter(trade.getSession(), safeCriteria.session()))
                 .filter(trade -> matchesResultFilter(trade, safeCriteria.result()))
                 .filter(trade -> matchesMistakeFilter(trade, safeCriteria.mistake()))
@@ -679,6 +679,18 @@ public class TradeService {
             return false;
         }
         return value.trim().equalsIgnoreCase(filter.trim());
+    }
+
+    private boolean matchesSetupFilter(Trade trade, String filter) {
+        if (!StringUtils.hasText(filter) || "N/A".equalsIgnoreCase(filter.trim())) {
+            return true;
+        }
+        if (trade == null || trade.getSetup() == null) {
+            return false;
+        }
+
+        return matchesExactFilter(trade.getSetup().getId(), filter)
+                || matchesExactFilter(trade.getSetup().getName(), filter);
     }
 
     private boolean matchesResultFilter(Trade trade, String filter) {
