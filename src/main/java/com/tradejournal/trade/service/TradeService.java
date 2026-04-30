@@ -68,6 +68,7 @@ public class TradeService {
 
         trade.setUser(user);
         trade.setSetup(resolveSetupForUser(trade.getSetup(), user.getId()));
+        ensureAccountLabel(trade, user);
         ensureInitialStopLoss(trade);
 
         normalizeTrade(trade);
@@ -156,6 +157,7 @@ public class TradeService {
 
         applyEditableFields(existing, formTrade);
         existing.setSetup(resolveSetupForUser(formTrade.getSetup(), currentUser.getId()));
+        ensureAccountLabel(existing, currentUser);
         normalizeTrade(existing);
         existing.setPnl(calculatePnL(existing));
 
@@ -175,6 +177,7 @@ public class TradeService {
 
         applyEditableFields(existing, formTrade);
         existing.setSetup(resolveSetupForAdmin(formTrade.getSetup()));
+        ensureAccountLabel(existing, existing.getUser());
         normalizeTrade(existing);
         existing.setPnl(calculatePnL(existing));
 
@@ -354,6 +357,19 @@ public class TradeService {
                 && !trade.getSessionGuess().isBlank()) {
             trade.setSession(trade.getSessionGuess().trim().toUpperCase().replace(' ', '_'));
         }
+    }
+
+    private void ensureAccountLabel(Trade trade, User user) {
+        if (trade == null || StringUtils.hasText(trade.getAccountLabel())) {
+            return;
+        }
+
+        if (user != null && StringUtils.hasText(user.getDefaultAccount())) {
+            trade.setAccountLabel(user.getDefaultAccount().trim());
+            return;
+        }
+
+        trade.setAccountLabel("Manual Account");
     }
 
     private String resolveSessionFromEntryTime(java.time.LocalDateTime entryTime) {
