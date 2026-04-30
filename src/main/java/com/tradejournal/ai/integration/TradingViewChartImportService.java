@@ -203,6 +203,8 @@ public class TradingViewChartImportService {
             Precision of entry, stop loss, and take profit from the trade box is more important than guessing narrative details.
             Never invent prices that are not visible on the chart.
             Preserve full visible price magnitude and decimals. For example, if the label shows 74,216.6 then return "74,216.6".
+            Return price values that are reasonable for the visible symbol or currency pair.
+            For forex pairs such as USDJPY, preserve decimal prices like 159.101 exactly; do not convert them to 159101.
             If any field cannot be determined, return null instead of guessing randomly.
             """;
 
@@ -710,7 +712,7 @@ public class TradingViewChartImportService {
             } else {
                 normalized = normalized.replace(',', '.');
             }
-        } else if (normalized.indexOf('.') >= 0 && THOUSANDS_GROUPS_WITH_DOT.matcher(normalized).matches()) {
+        } else if (countOccurrences(normalized, '.') > 1 && THOUSANDS_GROUPS_WITH_DOT.matcher(normalized).matches()) {
             normalized = normalized.replace(".", "");
         }
 
@@ -719,6 +721,16 @@ public class TradingViewChartImportService {
         } catch (NumberFormatException ex) {
             return null;
         }
+    }
+
+    private static int countOccurrences(String value, char needle) {
+        int count = 0;
+        for (int i = 0; i < value.length(); i++) {
+            if (value.charAt(i) == needle) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private String normalizeSymbol(String value) {
