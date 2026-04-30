@@ -4,6 +4,9 @@ import com.tradejournal.ai.integration.TradingViewChartImportService;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.lang.reflect.Method;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -55,5 +58,27 @@ class TradingViewChartImportServiceTest {
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> service.analyzeChart(svg));
         assertTrue(error.getMessage().contains("Only PNG, JPG, WEBP, or GIF"));
+    }
+
+    @Test
+    void labelsImagesWithUserProvidedRolesInOpenAiRequest() throws Exception {
+        TradingViewChartImportService service = new TradingViewChartImportService(
+                "test-key",
+                "https://api.openai.com/v1",
+                "gpt-4.1",
+                60
+        );
+        Method method = TradingViewChartImportService.class.getDeclaredMethod("buildRequestBody", List.class, List.class);
+        method.setAccessible(true);
+
+        String body = (String) method.invoke(
+                service,
+                List.of("data:image/png;base64,aaa", "data:image/png;base64,bbb", "data:image/png;base64,ccc"),
+                List.of("HTF", "LTF", "AFTER")
+        );
+
+        assertTrue(body.contains("Image 1 role provided by user: HTF context"));
+        assertTrue(body.contains("Image 2 role provided by user: LTF execution"));
+        assertTrue(body.contains("Image 3 role provided by user: After / result"));
     }
 }

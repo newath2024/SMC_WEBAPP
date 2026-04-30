@@ -60,6 +60,7 @@ public class TradeChartImportApiController {
     public ResponseEntity<?> analyzeTradingViewImage(
             @RequestParam(value = "files", required = false) List<MultipartFile> files,
             @RequestParam(value = "file", required = false) MultipartFile singleFile,
+            @RequestParam(value = "imageRoles", required = false) List<String> imageRoles,
             HttpServletRequest request
     ) {
         User currentUser = JwtAuthFilter.getAuthenticatedUser(request);
@@ -71,7 +72,7 @@ public class TradeChartImportApiController {
         List<MultipartFile> normalizedFiles = normalizeFiles(files, singleFile);
 
         try {
-            TradingViewChartImportService.TradeChartAnalysis analysis = tradingViewChartImportService.analyzeCharts(normalizedFiles);
+            TradingViewChartImportService.TradeChartAnalysis analysis = tradingViewChartImportService.analyzeCharts(normalizedFiles, imageRoles);
             analysis = holdingTimeResolver.resolve(analysis);
             analysis = resultResolver.resolve(analysis);
             analysis = setupMatcher.resolve(analysis, currentUser);

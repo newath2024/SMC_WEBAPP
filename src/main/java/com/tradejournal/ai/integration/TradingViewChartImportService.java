@@ -256,12 +256,16 @@ public class TradingViewChartImportService {
     }
 
     public TradeChartAnalysis analyzeCharts(List<MultipartFile> files) {
+        return analyzeCharts(files, List.of());
+    }
+
+    public TradeChartAnalysis analyzeCharts(List<MultipartFile> files, List<String> imageRoles) {
         validateConfiguration();
         List<MultipartFile> normalizedFiles = normalizeFiles(files);
         validateImages(normalizedFiles);
 
         List<String> dataUrls = toDataUrls(normalizedFiles);
-        String requestBody = buildRequestBody(dataUrls);
+        String requestBody = buildRequestBody(dataUrls, imageRoles);
         URI endpointUri = URI.create(baseUrl + "/responses");
 
         HttpRequest request = HttpRequest.newBuilder()
@@ -398,6 +402,10 @@ public class TradingViewChartImportService {
     }
 
     private String buildRequestBody(List<String> dataUrls) {
+        return buildRequestBody(dataUrls, List.of());
+    }
+
+    private String buildRequestBody(List<String> dataUrls, List<String> imageRoles) {
         ObjectNode payload = objectMapper.createObjectNode();
         payload.put("model", model);
         payload.put("max_output_tokens", 700);
@@ -414,12 +422,18 @@ public class TradingViewChartImportService {
 
         ObjectNode instructionPart = userContent.addObject();
         instructionPart.put("type", "input_text");
-        instructionPart.put("text", "Analyze these TradingView screenshots as one trade. First identify which image is HTF, LTF, or result. Extract entry, stop loss, and take profit only from the right-edge labels attached to the TradingView position tool boundaries when visible. Return one combined JSON object.");
+        instructionPart.put("text", "Analyze these TradingView screenshots as one trade. Use any user-provided image role labels as the primary role hints, then verify against the chart content. If a label and chart content conflict, trust the chart content. Extract entry, stop loss, and take profit only from the right-edge labels attached to the TradingView position tool boundaries when visible. Return one combined JSON object.");
 
-        for (String dataUrl : dataUrls) {
+        for (int i = 0; i < dataUrls.size(); i++) {
+            String roleLabel = resolveImageRoleLabel(imageRoles, i);
+            if (StringUtils.hasText(roleLabel)) {
+                ObjectNode rolePart = userContent.addObject();
+                rolePart.put("type", "input_text");
+                rolePart.put("text", "Image " + (i + 1) + " role provided by user: " + roleLabel);
+            }
             ObjectNode imagePart = userContent.addObject();
             imagePart.put("type", "input_image");
-            imagePart.put("image_url", dataUrl);
+            imagePart.put("image_url", dataUrls.get(i));
             imagePart.put("detail", "high");
         }
 
@@ -435,6 +449,24 @@ public class TradingViewChartImportService {
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Unable to prepare the TradingView screenshot analysis request.", ex);
         }
+    }
+
+    private String resolveImageRoleLabel(List<String> imageRoles, int index) {
+        if (imageRoles == null || index < 0 || index >= imageRoles.size()) {
+            return null;
+        }
+
+        String role = imageRoles.get(index);
+        if (!StringUtils.hasText(role)) {
+            return null;
+        }
+
+        return switch (role.trim().toUpperCase(Locale.ROOT)) {
+            case "HTF" -> "HTF context";
+            case "LTF" -> "LTF execution";
+            case "AFTER", "RESULT" -> "After / result";
+            default -> null;
+        };
     }
 
     private ObjectNode buildAnalysisSchema() {
