@@ -206,6 +206,9 @@ public class TradingViewChartImportService {
             Preserve full visible price magnitude and decimals. For example, if the label shows 74,216.6 then return "74,216.6".
             Return price values that are reasonable for the visible symbol or currency pair.
             For forex pairs such as USDJPY, preserve decimal prices like 159.101 exactly; do not convert them to 159101.
+            Preserve the exact visible decimal separator in each price label. A label such as 159.101 must be returned as "159.101", not "159101".
+            Do not remove commas or dots from the returned price string unless they are visibly thousands separators in the screenshot.
+            When unsure whether a single dot is a decimal separator or a thousands separator, treat it as a decimal separator for forex-style prices.
             If any field cannot be determined, return null instead of guessing randomly.
             """;
 

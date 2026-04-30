@@ -104,4 +104,21 @@ class TradingViewChartImportServiceTest {
 
         assertTrue(body.contains("reasonable for the visible symbol or currency pair"));
     }
+
+    @Test
+    void asksModelToPreserveVisibleDecimalSeparators() throws Exception {
+        TradingViewChartImportService service = new TradingViewChartImportService(
+                "test-key",
+                "https://api.openai.com/v1",
+                "gpt-4.1",
+                60
+        );
+        Method method = TradingViewChartImportService.class.getDeclaredMethod("buildRequestBody", List.class, List.class);
+        method.setAccessible(true);
+
+        String body = (String) method.invoke(service, List.of("data:image/png;base64,aaa"), List.of("LTF"));
+
+        assertTrue(body.contains("Preserve the exact visible decimal separator"));
+        assertTrue(body.contains("159.101 must be returned as \\\"159.101\\\", not \\\"159101\\\""));
+    }
 }
