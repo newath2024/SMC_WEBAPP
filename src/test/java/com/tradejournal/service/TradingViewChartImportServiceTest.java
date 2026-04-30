@@ -28,6 +28,13 @@ class TradingViewChartImportServiceTest {
     }
 
     @Test
+    void parsesFxPricesWithThreeDecimalPlacesAsDecimals() {
+        assertEquals(159.101, TradingViewChartImportService.parseVisiblePrice("159.101"));
+        assertEquals(159.207, TradingViewChartImportService.parseVisiblePrice("159.207"));
+        assertEquals(158.729, TradingViewChartImportService.parseVisiblePrice("158.729"));
+    }
+
+    @Test
     void stripsExtraDecorationsAroundPriceLabels() {
         assertEquals(73388.3, TradingViewChartImportService.parseVisiblePrice("Entry: 73,388.3 USD"));
         assertEquals(74216.6, TradingViewChartImportService.parseVisiblePrice("SL 74,216.6"));
@@ -80,5 +87,21 @@ class TradingViewChartImportServiceTest {
         assertTrue(body.contains("Image 1 role provided by user: HTF context"));
         assertTrue(body.contains("Image 2 role provided by user: LTF execution"));
         assertTrue(body.contains("Image 3 role provided by user: After / result"));
+    }
+
+    @Test
+    void asksModelToReturnPricesThatAreReasonableForTheInstrument() throws Exception {
+        TradingViewChartImportService service = new TradingViewChartImportService(
+                "test-key",
+                "https://api.openai.com/v1",
+                "gpt-4.1",
+                60
+        );
+        Method method = TradingViewChartImportService.class.getDeclaredMethod("buildRequestBody", List.class, List.class);
+        method.setAccessible(true);
+
+        String body = (String) method.invoke(service, List.of("data:image/png;base64,aaa"), List.of("LTF"));
+
+        assertTrue(body.contains("reasonable for the visible symbol or currency pair"));
     }
 }
